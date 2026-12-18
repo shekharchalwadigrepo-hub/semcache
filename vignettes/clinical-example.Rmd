@@ -1,0 +1,84 @@
+---
+title: "Clinical Data Example with semcache"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Clinical Data Example with semcache}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+## Privacy-aware clinical chat with semantic caching
+
+This vignette shows how to combine `semcache` with a clinical data frame
+(similar to the style of the `clinChat` package). Data stays local;
+only aggregated tool results or summaries reach the model.
+
+```{r setup, eval=FALSE}
+library(semcache)
+library(ellmer)
+library(dplyr)
+
+# Local embeddings for maximum privacy
+semcache_init(
+  embedding_fn = function(texts) embed_ollama(texts, model = "nomic-embed-text"),
+  threshold = 0.87,
+  default_namespace = "trial-ABC-001",
+  default_ttl_days = 60,
+  backend = "sqlite"   # or "duckdb" for larger caches
+)
+
+# Example clinical dataset (simulated)
+set.seed(42)
+trial <- data.frame(
+  subject_id = paste0("S", 1:40),
+  age = sample(45:80, 40, replace = TRUE),
+  sex = sample(c("M", "F"), 40, replace = TRUE),
+  treatment = sample(c("Drug A", "Placebo"), 40, replace = TRUE),
+  ae_count = rpois(40, 1.2)
+)
+
+chat <- chat_ollama(model = "llama3.2", system_prompt = "You are a careful clinical data assistant. Never invent patient-level details.")
+```
+
+### Cached clinical questions
+
+```{r, eval=FALSE}
+# First question — goes to model and is cached
+ans1 <- semcached_chat(
+  chat,
+  "How many subjects are over 65 and what is the average number of adverse events by treatment?",
+  history = NULL
+)
+
+# Similar rephrasing — semantic hit
+ans2 <- semcached_chat(
+  chat,
+  "Among patients older than 65, summarise AE counts by arm"
+)
+
+# History-aware exact key (useful in multi-turn clinical review)
+history <- c("User: Show demographics", "Assistant: 40 subjects, mean age 62...")
+ans3 <- semcached_chat(
+  chat,
+  "Now filter to females only",
+  history = history
+)
+```
+
+### Inspect the cache
+
+```{r, eval=FALSE}
+semcache_list(namespace = "trial-ABC-001")
+semcache_stats(namespace = "trial-ABC-001")
+```
+
+For production clinical work, prefer local models + the DuckDB backend
+when the cache grows beyond a few thousand entries, and always review
+tool outputs before relying on model responses.

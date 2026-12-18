@@ -1,0 +1,40 @@
+Package: semcache
+Type: Package
+Title: Persistent Semantic Cache for 'ellmer' and 'shinychat' Interactions
+Version: 0.1.1
+Authors@R: 
+    person("Shekhar Eranna", "Chalwadi", email = "skrchalwadicg@gmail.com", role = c("aut", "cre"))
+Description: Provides a persistent SQLite-based semantic cache for user prompts and
+    large language model responses in applications built with the
+    'ellmer' and 'shinychat' packages. Uses vector embeddings and cosine
+    similarity to return cached responses for semantically similar prompts,
+    reducing API costs and latency beyond exact-match caching. Supports
+    local embedding models (for example via the Ollama server) for
+    privacy-aware workflows.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: 
+    DBI,
+    RSQLite,
+    jsonlite,
+    cli,
+    rlang (>= 1.1.0),
+    glue,
+    digest
+Suggests: 
+    ellmer,
+    shiny,
+    shinychat,
+    httr2,
+    duckdb,
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
+URL: https://github.com/shekharchalwadigrepo-hub/semcache
+BugReports: https://github.com/shekharchalwadigrepo-hub/semcache/issues
+Config/testthat/edition: 3
+Language: en-US
+NeedsCompilation: no
+Config/roxygen2/version: 8.1.2

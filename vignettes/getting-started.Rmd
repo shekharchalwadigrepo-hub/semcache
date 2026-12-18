@@ -1,0 +1,97 @@
+---
+title: "Getting Started with semcache"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started with semcache}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(semcache)
+```
+
+## Overview
+
+`semcache` provides a **hybrid exact + semantic** persistent cache for LLM interactions with `ellmer` and `shinychat`.
+
+- Exact match is tried first (fast, zero false positives).
+- If no exact match, embeddings are used for cosine similarity lookup.
+- Supports namespaces, TTL, and basic cost tracking.
+- Works great with local Ollama embeddings for privacy-sensitive clinical or regulated work.
+
+## Basic usage
+
+```{r, eval=FALSE}
+library(ellmer)
+library(semcache)
+
+# Initialize with local embeddings
+semcache_init(
+  embedding_fn = function(texts) embed_ollama(texts, model = "nomic-embed-text"),
+  threshold = 0.85,
+  default_namespace = "clinical",
+  default_ttl_days = 30
+)
+
+chat <- chat_openai(system_prompt = "Be concise and accurate.")
+
+# First call caches
+ans1 <- semcached_chat(chat, "What is the capital of France?")
+
+# Exact repeat
+ans2 <- semcached_chat(chat, "What is the capital of France?")  # exact HIT
+
+# Semantic match
+ans3 <- semcached_chat(chat, "France's capital city?")          # semantic HIT
+```
+
+## Namespaces and TTL
+
+```{r, eval=FALSE}
+# Different apps or users can use separate namespaces
+semcached_chat(chat, "Summarize the protocol", namespace = "study-ABC-123")
+
+# Override TTL for one call
+semcached_chat(chat, "Temporary question", ttl_days = 1)
+```
+
+## Cache management
+
+```{r, eval=FALSE}
+semcache_list(namespace = "clinical")
+semcache_stats(namespace = "clinical")
+semcache_purge_expired()
+semcache_clear(namespace = "clinical")
+semcache_clear()  # everything
+```
+
+## Using with shinychat
+
+```{r, eval=FALSE}
+library(shiny)
+library(shinychat)
+
+semcache_init(
+  embedding_fn = function(texts) embed_ollama(texts, model = "nomic-embed-text"),
+  default_namespace = "shiny-app"
+)
+
+ui <- bslib::page_fluid(chat_ui("chat"))
+
+server <- function(input, output, session) {
+  chat <- chat_openai(system_prompt = "You are a helpful assistant.")
+  observeEvent(input$chat_user_input, {
+    semcached_shinychat_respond(chat, input$chat_user_input, "chat")
+  })
+}
+
+shinyApp(ui, server)
+```
